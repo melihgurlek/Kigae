@@ -344,3 +344,16 @@ fn the_login_follows_a_switch_once_set_up_and_undo_puts_it_back() {
     apply(&mut sys, &paths(), Some(&og), target(&og, "OG-LAYOUT"), Opts { only_mood: true, ..opts() }).unwrap();
     assert!(!sys.log()[n..].iter().any(|a| a.contains("kigae-login")));
 }
+
+#[test]
+fn open_apps_hear_about_a_widget_style_change() {
+    let (mut ukiyo, og) = rices();
+    let told = |s: &FakeSys| s.log().iter().filter(|l| *l == "tell open apps the widget style changed").count();
+    ukiyo.kconfig.insert("kdeglobals".into(), [("KDE/widgetStyle".to_string(), "avlu".into())].into_iter().collect());
+    let mut sys = ukiyo_desktop();
+    sys.set_kconfig("kdeglobals", "KDE", "widgetStyle", "avlu");
+    let mut out = apply(&mut sys, &paths(), Some(&ukiyo), target(&og, "OG-LAYOUT"), opts()).unwrap();
+    assert_eq!((told(&sys), sys.get_kconfig("kdeglobals", "KDE", "widgetStyle")), (1, None));
+    undo(&mut sys, &paths(), &mut out.journal).unwrap();
+    assert_eq!((told(&sys), sys.get_kconfig("kdeglobals", "KDE", "widgetStyle")), (2, Some("avlu")));
+}

@@ -271,6 +271,11 @@ fn services_start<S: Sys>(r: &mut Run<'_, S>, to: &Manifest) -> Result<(), Apply
     Ok(())
 }
 
+/// `key` is "Group/Key".
+fn is_widget_style(file: &str, key: &str) -> bool {
+    file == "kdeglobals" && key == "KDE/widgetStyle"
+}
+
 fn kconfig<S: Sys>(
     r: &mut Run<'_, S>,
     paths: &Paths,
@@ -302,7 +307,7 @@ fn kconfig<S: Sys>(
     let drop: BTreeSet<(String, String)> =
         owned.into_iter().filter(|(f, k)| !wanted.contains(&(f.as_str(), k.as_str()))).collect();
 
-    let mut kwin = false;
+    let (mut kwin, mut restyle) = (false, false);
     let changes = want
         .iter()
         .map(|(f, k, v, b)| (f.clone(), k.clone(), Some(v.clone()), *b))
@@ -317,9 +322,13 @@ fn kconfig<S: Sys>(
         r.record(Entry::KConfig { file: file.clone(), groups: groups.clone(), key: k.into(), old })?;
         r.sys.act(&Action::KWrite { file: file.clone(), groups, key: k.into(), value, boolean })?;
         kwin |= file == "kwinrc";
+        restyle |= is_widget_style(&file, &key);
     }
     if kwin {
         r.sys.act(&Action::KWinReconfigure)?;
+    }
+    if restyle {
+        r.sys.act(&Action::RestyleApps)?;
     }
     Ok(())
 }
@@ -520,11 +529,13 @@ fn current<S: Sys>(r: &mut Run<'_, S>, paths: &Paths, id: &str) -> Result<(), Ap
 pub fn undo_entries<S: Sys>(sys: &mut S, paths: &Paths, entries: &[Entry]) -> Vec<String> {
     let mut errors = vec![];
     let mut kwin = false;
+    let mut restyle = false;
     let mut kitty = false;
     for e in entries.iter().rev() {
         let actions: Vec<Action> = match e {
             Entry::KConfig { file, groups, key, old } => {
                 kwin |= file == "kwinrc";
+                restyle |= is_widget_style(file, &format!("{}/{key}", groups.join("/")));
                 vec![Action::KWrite { file: file.clone(), groups: groups.clone(), key: key.clone(), value: old.clone(), boolean: false }]
             }
             Entry::Colors { old } => tool(Part::Colors, old),
@@ -569,7 +580,7 @@ pub fn undo_entries<S: Sys>(sys: &mut S, paths: &Paths, entries: &[Entry]) -> Ve
             }
         }
     }
-    let tail = kwin.then_some(Action::KWinReconfigure).into_iter().chain(kitty.then_some(Action::ReloadKitty));
+    let tail = kwin.then_some(Action::KWinReconfigure).into_iter().chain(restyle.then_some(Action::RestyleApps)).chain(kitty.then_some(Action::ReloadKitty));
     for a in tail {
         if let Err(err) = sys.act(&a) {
             errors.push(err.to_string());
