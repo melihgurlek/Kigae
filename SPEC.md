@@ -145,7 +145,7 @@ Anything equal to `base.toml` is left out, so the manifest only holds what's spe
    | # | Part | How | Critical |
    |---|---|---|---|
    | 1 | services-stop | `systemctl --user disable` + `stop` for the old rice's units | yes |
-   | 2 | kconfig | `kwriteconfig6 --notify` per owned key (and `AutomaticLookAndFeel=false`), then `org.kde.KWin /KWin reconfigure` if kwinrc changed | yes |
+   | 2 | kconfig | `kwriteconfig6 --notify` per owned key (and `AutomaticLookAndFeel=false`), then `org.kde.KWin /KWin reconfigure` if kwinrc changed, and `KGlobalSettings.notifyChange` if the widget style did, so open apps follow | yes |
    | 3 | colors | `plasma-apply-colorscheme` | yes |
    | 4 | style | `plasma-apply-desktoptheme` | yes |
    | 5 | icons | `/usr/libexec/plasma-changeicons` | yes |

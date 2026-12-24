@@ -46,6 +46,8 @@ pub enum Action {
     /// `kwriteconfig6`; `value: None` deletes the key.
     KWrite { file: String, groups: Vec<String>, key: String, value: Option<String>, boolean: bool },
     KWinReconfigure,
+    /// Tell open Qt apps to load the widget style again.
+    RestyleApps,
     /// KWin's Show Desktop: hide every window (`kigae shoot`) or bring them back.
     ShowDesktop(bool),
     /// A plasmashell script; `delay_ms` lets panels created by the previous script settle.
@@ -70,6 +72,7 @@ impl fmt::Display for Action {
                 }
             }
             Action::KWinReconfigure => write!(f, "KWin reconfigure"),
+            Action::RestyleApps => write!(f, "tell open apps the widget style changed"),
             Action::ShowDesktop(on) => write!(f, "KWin show desktop {}", if *on { "on" } else { "off" }),
             Action::EvaluateScript { what, .. } => write!(f, "plasmashell script: {what}"),
             Action::WriteFile { path, contents } => {
@@ -176,6 +179,19 @@ impl RealSys {
             .with_flags(zbus::message::Flags::NoReplyExpected)
             .map_err(err)?
             .build(body)
+            .map_err(err)?;
+        bus.send(&msg).map_err(err)
+    }
+
+    /// What System Settings sends after a widget style change; writing kdeglobals alone reaches only new windows.
+    fn restyle_apps(&mut self) -> Result<()> {
+        const STYLE_CHANGED: i32 = 2;
+        let call = "notifyChange";
+        let bus = self.bus(call)?;
+        let err = |e: zbus::Error| SysError::DBus { call, err: e.to_string() };
+        let msg = zbus::message::Message::signal("/KGlobalSettings", "org.kde.KGlobalSettings", call)
+            .map_err(err)?
+            .build(&(STYLE_CHANGED, 0i32))
             .map_err(err)?;
         bus.send(&msg).map_err(err)
     }
@@ -451,6 +467,7 @@ impl RealSys {
             }
             // both are no-reply: send without waiting for an answer
             Action::KWinReconfigure => self.kwin_noreply("KWin reconfigure", "reconfigure", &()),
+            Action::RestyleApps => self.restyle_apps(),
             Action::ShowDesktop(on) => self.kwin_noreply("KWin showDesktop", "showDesktop", &(*on,)),
             Action::EvaluateScript { .. } => unreachable!("handled in act"),
             Action::WriteFile { path, contents } => {
@@ -658,7 +675,7 @@ impl Sys for FakeSys {
                     s.active = *a;
                 }
             }
-            Action::Shell(_) | Action::KWinReconfigure | Action::ShowDesktop(_) | Action::ReloadKitty => {}
+            Action::Shell(_) | Action::KWinReconfigure | Action::RestyleApps | Action::ShowDesktop(_) | Action::ReloadKitty => {}
         }
         Ok(String::new())
     }
