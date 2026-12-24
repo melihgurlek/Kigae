@@ -167,7 +167,7 @@ Anything equal to `base.toml` is left out, so the manifest only holds what's spe
 
 Kigae runs its prelude (`crates/kigae-core/src/prelude.js`) and then the rice's layout file, as one `evaluateScript` call.
 
-- The prelude reads the launcher list of the first task manager into `kigae.launchers`. Then it removes **every** panel and every desktop widget, on all containments.
+- The prelude reads the launcher list of the first dock into `kigae.launchers`: any widget that keeps a `launchers` list, so a rice's own dock works too. Then it removes **every** panel and every desktop widget, on all containments.
 - The rice script builds its panels from nothing and uses `kigae.launchers` for the dock.
 - Two things can't be done inside that script, so the rice declares them and Kigae applies them in a second call about 600 ms later:
   - `kigae.tray(tray, {General: {hiddenItems: [...]}})`: Plasma drops tray settings written while the tray is being created.
