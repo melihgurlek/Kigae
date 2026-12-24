@@ -97,8 +97,9 @@ var kigae = {
         var self = this;
         panels().forEach(function (p) {
             p.widgets().forEach(function (w) {
-                if (!self.launchers && (w.type == "org.kde.plasma.icontasks" || w.type == "org.kde.plasma.taskmanager")) {
-                    w.currentConfigGroup = ["General"];
+                // any widget that keeps "launchers" is a dock, so a rice's own one counts too
+                w.currentConfigGroup = ["General"];
+                if (!(self.launchers && self.launchers.length) && w.configKeys.indexOf("launchers") >= 0) {
                     // a list: written back as one string, the dock reads a single launcher that
                     // doesn't exist (a "?" icon) until plasmashell restarts
                     var l = w.readConfig("launchers", "");
