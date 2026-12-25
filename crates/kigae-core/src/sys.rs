@@ -379,6 +379,33 @@ impl Sys for RealSys {
     }
 
     fn is_day(&mut self) -> Result<bool> {
+        Ok(crate::daynight::is_day(now_ms(), &self.cycles()?))
+    }
+
+    fn act(&mut self, action: &Action) -> Result<String> {
+        if let Action::EvaluateScript { script, delay_ms, .. } = action {
+            std::thread::sleep(std::time::Duration::from_millis(*delay_ms));
+            let out = self.evaluate(script)?;
+            // plasmashell reports script errors in the returned text, not as a D-Bus error
+            if out.contains("Error:") || out.contains("TypeError") || out.contains("ReferenceError") {
+                return Err(SysError::Command { cmd: "evaluateScript".into(), msg: out.trim().into() });
+            }
+            return Ok(out);
+        }
+        self.act_quiet(action).map(|()| String::new())
+    }
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or_default()
+}
+
+impl RealSys {
+    /// NightTime's schedule, from today on.
+    fn cycles(&mut self) -> Result<Vec<crate::daynight::Cycle>> {
         use std::collections::HashMap;
         use zbus::zvariant::{OwnedValue, Value};
         const CALL: &str = "NightTime";
@@ -420,28 +447,14 @@ impl Sys for RealSys {
             let [a, b, c, d, e] = x[..] else { return Err(bad("cycle is not 5 times")) };
             cycles.push((a, b, c, d, e));
         }
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis() as i64)
-            .unwrap_or_default();
-        Ok(crate::daynight::is_day(now, &cycles))
+        Ok(cycles)
     }
 
-    fn act(&mut self, action: &Action) -> Result<String> {
-        if let Action::EvaluateScript { script, delay_ms, .. } = action {
-            std::thread::sleep(std::time::Duration::from_millis(*delay_ms));
-            let out = self.evaluate(script)?;
-            // plasmashell reports script errors in the returned text, not as a D-Bus error
-            if out.contains("Error:") || out.contains("TypeError") || out.contains("ReferenceError") {
-                return Err(SysError::Command { cmd: "evaluateScript".into(), msg: out.trim().into() });
-            }
-            return Ok(out);
-        }
-        self.act_quiet(action).map(|()| String::new())
+    /// Has the sun risen or set since `then_ms` (ms since the epoch)?
+    pub fn sun_turned_since(&mut self, then_ms: i64) -> Result<bool> {
+        Ok(crate::daynight::turned_since(then_ms, now_ms(), &self.cycles()?))
     }
-}
 
-impl RealSys {
     fn act_quiet(&mut self, action: &Action) -> Result<()> {
         match action {
             Action::Exec(argv) => {
