@@ -256,22 +256,39 @@ pub fn run() -> Res {
     Ok(())
 }
 
-/// Watch NightTime; at sunrise and sunset re-apply the active rice's day or night look. A look
-/// picked by hand holds until then.
+/// Did the sun rise or set since the last switch, with the look for before still on? That's a
+/// daemon that wasn't running at the time: the computer was off.
+fn missed_turn(sys: &mut RealSys, day: bool) -> Res<bool> {
+    let c = ctx()?;
+    let journals = Journal::list(&c.paths.undo_dir()).map_err(|e| e.to_string())?;
+    let Some(last) = journals.last() else { return Ok(false) };
+    let now = if day { "light" } else { "dark" };
+    if last.status == Status::Done && last.mood.as_deref() == Some(now) {
+        return Ok(false);
+    }
+    sys.sun_turned_since(last.when_secs() as i64 * 1000).map_err(|e| e.to_string())
+}
+
+/// Watch NightTime; at sunrise and sunset, or at login if one was missed, re-apply the active
+/// rice's day or night look. A look picked by hand holds until then.
 fn follow_sun() {
     let mut sys = RealSys::new();
-    let mut last = sys.is_day().ok();
+    let mut last = None;
+    // soon after login, but not before plasmashell is up
+    let mut wait = 5;
     loop {
-        std::thread::sleep(std::time::Duration::from_secs(60));
+        std::thread::sleep(std::time::Duration::from_secs(wait));
+        wait = 60;
         let Ok(day) = sys.is_day() else { continue };
-        match last {
-            None => {
-                // the first read after a failed start only records where the sun is
-                last = Some(day);
-                continue;
+        let was = *last.get_or_insert_with(|| match missed_turn(&mut sys, day) {
+            Ok(missed) => day != missed,
+            Err(e) => {
+                eprintln!("kigae: following the sun: {e}");
+                day
             }
-            Some(l) if l == day => continue,
-            Some(_) => {}
+        });
+        if was == day {
+            continue;
         }
         // `last` moves only once the switch went through: a busy lock retries next minute
         match crate::follow_sun() {
