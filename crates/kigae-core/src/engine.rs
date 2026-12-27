@@ -186,7 +186,7 @@ pub fn apply<S: Sys>(
             (Some(js), Some(before)) => layout(r, &m.id, js, before),
             _ => Ok(()),
         })),
-        ("wallpaper", false, Box::new(|r| wallpaper(r, paths, look.wallpaper.as_deref()))),
+        ("wallpaper", false, Box::new(|r| wallpaper(r, paths, look.wallpaper.as_deref(), full))),
         ("links", false, Box::new(|r| if full { links(r, paths, from, m, opts.unset.links) } else { Ok(()) })),
         ("vscode", false, Box::new(|r| if full { vscode(r, paths, from, m, opts.unset.vscode) } else { Ok(()) })),
         ("services-start", false, Box::new(|r| if full { services_start(r, m) } else { Ok(()) })),
@@ -427,10 +427,14 @@ fn layout<S: Sys>(r: &mut Run<'_, S>, id: &str, js: &str, before: &(String, Stri
     Ok(())
 }
 
-fn wallpaper<S: Sys>(r: &mut Run<'_, S>, paths: &Paths, want: Option<&str>) -> Result<(), ApplyError> {
+fn wallpaper<S: Sys>(r: &mut Run<'_, S>, paths: &Paths, want: Option<&str>, full: bool) -> Result<(), ApplyError> {
     let Some(want) = want else { return Ok(()) };
     let path = paths.expand(want);
     let old = r.sys.wallpaper()?;
+    // a rice whose wallpaper is a plugin follows the day by itself; a still picture would tear it down and start it over
+    if !full && old.is_none() {
+        return Ok(());
+    }
     if old.as_deref().map(file_url_path) == Some(path.clone()) {
         return Ok(());
     }
