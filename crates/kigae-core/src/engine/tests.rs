@@ -237,6 +237,16 @@ fn mood_switch_touches_only_the_mood() {
 }
 
 #[test]
+fn mood_switch_leaves_a_living_wallpaper_alone() {
+    let (ukiyo, _) = rices();
+    let mut sys = ukiyo_desktop();
+    sys.wallpaper = None; // a wallpaper plugin, not an image
+    let o = Opts { mood: Some(MoodKind::Light), only_mood: true, ..opts() };
+    apply(&mut sys, &paths(), Some(&ukiyo), target(&ukiyo, "X"), o).unwrap();
+    assert_eq!(sys.wallpaper, None);
+}
+
+#[test]
 fn keep_leaves_the_previous_rice_alone() {
     let (ukiyo, og) = rices();
     let mut sys = ukiyo_desktop();

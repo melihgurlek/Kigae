@@ -151,7 +151,7 @@ Anything equal to `base.toml` is left out, so the manifest only holds what's spe
    | 5 | icons | `/usr/libexec/plasma-changeicons` | yes |
    | 6 | cursor | `plasma-apply-cursortheme` | yes |
    | 7 | layout | prelude + rice script through `org.kde.PlasmaShell.evaluateScript` | yes |
-   | 8 | wallpaper | `plasma-apply-wallpaperimage` | no |
+   | 8 | wallpaper | `plasma-apply-wallpaperimage`; a day/night change leaves a wallpaper plugin alone | no |
    | 9 | links | atomic symlink swap; `SIGUSR1` to kitty if a kitty link changed | no |
    | 10 | vscode | edit `settings.json` in place, comments and order kept | no |
    | 11 | services-start | `systemctl --user enable` + `start` | no |
